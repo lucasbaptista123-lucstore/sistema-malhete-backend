@@ -38,7 +38,8 @@ export async function qrTitulos(loja: string, titulos: string[]): Promise<{ payl
   const c = await credencial(loja);
   const fim = fimDoDia();
   const qr = await asaas(c, "/pix/qrCodes/static", { method: "POST", body: {
-    addressKey: d.chave, value: valor, description: String(d.descricao ?? "Conta da Loja").slice(0, 100), format: "PAYLOAD",
+    // o Asaas recusa descrição de QR com mais de 41 caracteres (05/12: "Taxa de Regularização Grande Oriente…" travou o PIX)
+    addressKey: d.chave, value: valor, description: descricaoQr(String(d.descricao ?? "Conta da Loja")), format: "PAYLOAD",
     expirationDate: fim.asaas, allowsMultiplePayments: false,
   } });
   if (!qr?.payload || !qr?.id) throw new Error("O Asaas não devolveu o QR Code do PIX.");
@@ -46,4 +47,13 @@ export async function qrTitulos(loja: string, titulos: string[]): Promise<{ payl
     p_id: String(qr.id), p_loja: loja, p_partes: d.partes, p_valor: valor, p_payload: String(qr.payload), p_expira: fim.iso,
   });
   return { payload: String(qr.payload), valor };
+}
+
+/** Descrição aceita pelo Asaas no QR estático: no máximo 41 caracteres (corta na palavra e usa 40 para folga). */
+export function descricaoQr(texto: string): string {
+  const t = texto.replace(/\s+/g, " ").trim() || "Conta da Loja";
+  if (t.length <= 40) return t;
+  const corte = t.slice(0, 40);
+  const espaco = corte.lastIndexOf(" ");
+  return (espaco >= 20 ? corte.slice(0, espaco) : corte).trim();
 }
