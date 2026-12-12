@@ -4,6 +4,7 @@
 //   status       { loja_id }   estado da conexão (e QR atualizado enquanto conecta)
 //   desconectar  { loja_id }
 //   enviar       { envio_id }  dispara em lote, com intervalo aleatório entre mensagens (contra bloqueio)
+//   convidar     { sessao_id, ids, mensagem }  convites a irmãos de outras Lojas (sessao_convidados), mesmo lote
 // Permissões conferidas no banco com o JWT de quem chamou.
 import { admin, CORS, Falha, iguais, resposta, SUPABASE_URL, usuarioDe } from "../_shared/asaas.ts";
 import { enviarPush, usuarioDoIrmao } from "../_shared/push.ts";
@@ -60,6 +61,45 @@ async function disparar(envio: Envio) {
   if (envio.tipo === "justificativa") await admin.rpc("whatsapp_abrir_justificativas", { p_envio: envio.id });
   // aproximação: ~14s por mensagem
   return { enviados: lista.length, minutos: Math.max(1, Math.round((lista.length * 14) / 60)) };
+}
+
+const RODAPE_CONVITE = "Toque em um dos botões. Se não aparecerem, responda 1 (vou) ou 2 (não vou).";
+
+/** Convites da sessão (sessao_convidados) pelo /sender/advanced, com os botões Vou / Não poderei ir (cv:…). */
+async function dispararConvites(sessao: string, ids: string[], auth: string) {
+  const { data: s } = await admin.from("sessoes").select("loja_id").eq("id", sessao).maybeSingle();
+  if (!s) throw new Falha("Sessão não encontrada.");
+  const c = await credencialWhats(s.loja_id);
+  if (!c || c.status !== "conectado") throw new Falha("O WhatsApp da Loja não está conectado.");
+  const { data: u } = await admin.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
+  const { data: linhas } = await admin.from("sessao_convidados")
+    .select("id, token, mensagem, convidados(nome, telefone)").eq("sessao_id", sessao).in("id", ids);
+  const lista = ((linhas ?? []) as unknown as {
+    id: string; token: string; mensagem: string | null; convidados: { nome: string; telefone: string | null } | null;
+  }[]).filter((d) => d.mensagem);
+  const semTel = lista.filter((d) => !d.convidados?.telefone).map((d) => d.id);
+  if (semTel.length) await admin.rpc("convites_marcar", { p_ids: semTel, p_status: "sem_telefone", p_usuario: u?.user?.id ?? null });
+  const vai = lista.filter((d) => d.convidados?.telefone);
+  if (!vai.length) return { enviados: 0, minutos: 0 };
+  const texto = (d: (typeof vai)[number]) => {
+    const nome = (d.convidados?.nome ?? "").trim().split(/\s+/)[0] ?? "";
+    return d.mensagem!.includes("{nome}") ? d.mensagem!.replaceAll("{nome}", nome) : `Irmão ${nome},\n\n${d.mensagem}`;
+  };
+  const messages = vai.map((d) => ({
+    number: numeroWhats(d.convidados!.telefone!), type: "button", text: texto(d), footerText: RODAPE_CONVITE,
+    choices: [`Vou|cv:sim:${d.token}`, `Não poderei ir|cv:nao:${d.token}`],
+  }));
+  try {
+    await uazapi("/sender/advanced", {
+      method: "POST", token: c.token,
+      body: { delayMin: 30, delayMax: 45, info: `Malhete convite ${sessao}`, messages },
+    });
+  } catch (e) {
+    await admin.rpc("convites_marcar", { p_ids: vai.map((d) => d.id), p_status: "falhou", p_usuario: u?.user?.id ?? null, p_erro: String(e).slice(0, 300) });
+    throw e;
+  }
+  await admin.rpc("convites_marcar", { p_ids: vai.map((d) => d.id), p_status: "enviado", p_usuario: u?.user?.id ?? null });
+  return { enviados: vai.length, minutos: Math.max(1, Math.round((vai.length * 38) / 60)) };
 }
 
 Deno.serve(async (req) => {
@@ -156,6 +196,19 @@ Deno.serve(async (req) => {
       }
       if (envio.canal !== "whatsapp") throw new Falha("Este envio não é pelo WhatsApp.");
       return resposta({ ok: true, ...(await disparar(envio)) });
+    }
+
+    // ---- convite a irmãos de outras Lojas (quem gere a sessão): mesmo lote com intervalo da convocação
+    if (corpo.acao === "convidar") {
+      const sessao = String(corpo.sessao_id ?? "");
+      const ids = (Array.isArray(corpo.ids) ? corpo.ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/.test(x));
+      if (!ids.length) throw new Falha("Escolha quem vai receber o convite.");
+      const { data: n, error } = await usuario.rpc("convites_preparar", {
+        p_sessao: sessao, p_ids: ids, p_mensagem: String(corpo.mensagem ?? ""),
+      });
+      if (error) throw new Falha(error.message, 403);
+      if (!n) return resposta({ ok: true, enviados: 0, minutos: 0 });
+      return resposta({ ok: true, ...(await dispararConvites(sessao, ids, auth)) });
     }
 
     const loja = String(corpo.loja_id ?? "");

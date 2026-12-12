@@ -98,6 +98,16 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
     return;
   }
 
+  // convite a irmão de outra Loja: "Vou" / "Não poderei ir" (cv:sim|nao:<token>); confere o telefone de quem tocou
+  if (m.buttonOrListid?.startsWith("cv:")) {
+    const [, opcao, tok] = m.buttonOrListid.split(":");
+    const { data: t } = await admin.rpc("convite_responder", {
+      p_loja: loja, p_telefone: telefone, p_token: tok ?? "", p_resposta: opcao ?? "",
+    });
+    if (typeof t === "string" && t) await responder(c, m.chatid || telefone, t);
+    return;
+  }
+
   // Tronco da sessão: botão de valor manda o PIX desse valor; "Outro valor" pergunta o valor e o irmão responde
   // em texto (whatsapp_tronco_texto); "Já paguei" (Loja sem Asaas) avisa o Tesoureiro. Quem deu quanto não aparece.
   if (m.buttonOrListid?.startsWith("tronco:")) {
@@ -111,6 +121,12 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
   if (!m.buttonOrListid && m.text) {
     const { data: r } = await admin.rpc("whatsapp_tronco_texto", { p_loja: loja, p_telefone: telefone, p_texto: m.text });
     if (r) return await responderTronco(c, loja, telefone, m.chatid || telefone, r);
+  }
+
+  // "1" / "2" de convidado (quem não é irmão da Loja e tem convite aberto)
+  if (!m.buttonOrListid && m.text) {
+    const { data: t } = await admin.rpc("convite_texto", { p_loja: loja, p_telefone: telefone, p_texto: m.text });
+    if (typeof t === "string" && t) return await responder(c, m.chatid || telefone, t);
   }
 
   const { data: texto } = m.buttonOrListid
