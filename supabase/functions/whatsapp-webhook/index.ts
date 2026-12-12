@@ -52,7 +52,7 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
     if (opcao === "app" && p.tem_acesso !== false) {
       return await responder(c, destino, `Pague pelo Malhete, em Minhas mensalidades (QR Code e PIX copia e cola):\n${p.link}`);
     }
-    const codigos: string[] = [];
+    const codigos: { cod: string; valor: number; descricao: string }[] = [];
     // sem cobrança no Asaas (irmão sem CPF): um copia e cola só, na chave da Loja, com o total atualizado;
     // a baixa vem quando o PIX cai e o sistema reconhece quem pagou
     const semAsaas = titulos.filter((t) => !t.asaas_id && !t.pix);
@@ -68,7 +68,7 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
           console.error("pix copia e cola", t.id, e);
         }
       }
-      if (pix) codigos.push(pix);
+      if (pix) codigos.push({ cod: pix, valor: Number(t.atualizado ?? t.valor), descricao: t.descricao });
     }
     if (semAsaas.length && p.chave && totalSemAsaas > 0) {
       // com Asaas, um QR estático feito por ele (sem taxa, baixa sozinha); sem Asaas, o código na chave da Loja
@@ -79,17 +79,21 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
         console.error("pix das contas pelo Asaas", e);
         return await responder(c, destino, "Não consegui gerar o PIX agora. Tente de novo em alguns minutos, por favor.");
       }
-      codigos.push(qr?.payload ?? pixCopiaECola({
-        chave: p.chave, nome: p.titular ?? "", cidade: p.cidade ?? "", valor: totalSemAsaas, txid: "***",
-      }));
+      codigos.push({
+        cod: qr?.payload ?? pixCopiaECola({
+          chave: p.chave, nome: p.titular ?? "", cidade: p.cidade ?? "", valor: totalSemAsaas, txid: "***",
+        }),
+        valor: qr?.valor ?? totalSemAsaas,
+        descricao: semAsaas.length === 1 ? semAsaas[0].descricao : `${semAsaas.length} contas da Loja`,
+      });
     }
     if (!codigos.length) return await responder(c, destino, `Não consegui gerar o PIX agora. Pague pelo Malhete:\n${p.link}`);
     // cada código num botão "Copiar código PIX" (no texto solto o WhatsApp vira o endereço em link e copia pela metade)
-    for (const [k, cod] of codigos.entries()) {
+    for (const [k, x] of codigos.entries()) {
       const texto = codigos.length === 1
         ? "Toque em Copiar código PIX, abra o app do seu banco e escolha PIX copia e cola. A baixa é automática."
         : `Cobrança ${k + 1} de ${codigos.length}: toque em Copiar código PIX e cole no app do banco. A baixa é automática.`;
-      await enviarCodigoPix(c, telefone, destino, texto, cod);
+      await enviarCodigoPix(c, loja, telefone, destino, texto, x.cod, x.valor, x.descricao);
     }
     return;
   }
@@ -102,11 +106,11 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
       p_loja: loja, p_telefone: telefone, p_token: tok ?? "", p_opcao: opcao ?? "",
     });
     if (!r) return;
-    return await responderTronco(c, telefone, m.chatid || telefone, r);
+    return await responderTronco(c, loja, telefone, m.chatid || telefone, r);
   }
   if (!m.buttonOrListid && m.text) {
     const { data: r } = await admin.rpc("whatsapp_tronco_texto", { p_loja: loja, p_telefone: telefone, p_texto: m.text });
-    if (r) return await responderTronco(c, telefone, m.chatid || telefone, r);
+    if (r) return await responderTronco(c, loja, telefone, m.chatid || telefone, r);
   }
 
   const { data: texto } = m.buttonOrListid
@@ -116,12 +120,29 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
 }
 
 /**
- * PIX copia e cola num botão "Copiar código PIX" E, logo depois, o código sozinho numa mensagem de texto.
- * 28/11 (sessão de 27/11): em vários celulares o botão chega apagado e o irmão não consegue copiar; acabava pagando
- * digitando a chave. Com o código também em texto, quem não consegue usar o botão segura a mensagem e copia.
+ * PIX copia e cola num botão "Copiar código PIX" e, logo depois, um link para a página do PIX no sistema (/pix/<token>:
+ * QR, valor e botão de copiar, sem login).
+ * 28/11: em vários celulares o botão chega apagado; a reserva era o código sozinho em texto.
+ * 12/12 (Marcelo e João Paulo): o código das cobranças do Asaas tem um endereço dentro (pix.asaas.com/qr/cobv/…), o
+ * WhatsApp marca como link e o toque abria um "site" inexistente. Agora a reserva é o link da página. Se o link não
+ * puder ser criado, volta o código em texto.
  */
-async function enviarCodigoPix(c: Credencial, telefone: string, destino: string, texto: string, cod: string) {
-  const reserva = "Se o botão aparecer apagado, segure a mensagem de baixo, toque em Copiar e cole no app do banco.";
+async function enviarCodigoPix(
+  c: Credencial, loja: string, telefone: string, destino: string, texto: string, cod: string, valor: number,
+  descricao: string | null,
+) {
+  let link: string | null = null;
+  try {
+    const { data } = await admin.rpc("pix_link_criar", {
+      p_loja: loja, p_codigo: cod, p_valor: valor, p_descricao: descricao,
+    });
+    if (typeof data === "string" && /^https?:\/\//.test(data)) link = data;
+  } catch (e) {
+    console.error("link da página do PIX", e);
+  }
+  const reserva = link
+    ? "Se o botão aparecer apagado, toque no link da mensagem de baixo."
+    : "Se o botão aparecer apagado, segure a mensagem de baixo, toque em Copiar e cole no app do banco.";
   try {
     await uazapi("/send/menu", { method: "POST", token: c.token, body: {
       number: numeroWhats(telefone), type: "button", text: `${texto}\n\n${reserva}`,
@@ -129,11 +150,13 @@ async function enviarCodigoPix(c: Credencial, telefone: string, destino: string,
     } });
   } catch (e) {
     console.error("botão copiar PIX", e);
-    await responder(c, destino, texto.replace(/Toque em Copiar código PIX/, "Segure a próxima mensagem, toque em Copiar"));
+    await responder(c, destino, link
+      ? texto.replace(/Toque em Copiar código PIX/, "Toque no link da próxima mensagem")
+      : texto.replace(/Toque em Copiar código PIX/, "Segure a próxima mensagem, toque em Copiar"));
   }
-  // o código vai sempre sozinho, sem prévia e sem passar pelo "link vira botão", para copiar inteiro
+  // em texto puro (botão de link também chega apagado nesses celulares), sem prévia e sem o "link vira botão"
   await uazapi("/send/text", { method: "POST", token: c.token, body: {
-    number: numeroWhats(telefone), text: cod, linkPreview: false, delay: 1500,
+    number: numeroWhats(telefone), text: link ? `Abrir o PIX e copiar o código:\n${link}` : cod, linkPreview: false, delay: 1500,
   } });
 }
 
@@ -147,7 +170,7 @@ type RespostaTronco = {
  * WhatsApp marcava o e-mail da chave como link ("copiar e-mail" pegava só um pedaço) e o "***" como negrito, e os
  * irmãos colavam um código quebrado no banco (sessão de 13/11). Se o botão falhar, vai em texto como antes.
  */
-async function responderTronco(c: Credencial, telefone: string, destino: string, r: RespostaTronco) {
+async function responderTronco(c: Credencial, loja: string, telefone: string, destino: string, r: RespostaTronco) {
   if (r.texto) return await responder(c, destino, r.texto);
   if (r.link) return await responder(c, destino, `Escolha o valor nesta página e copie o PIX:\n${r.link}`);
   if (!r.chave) return await responder(c, destino, "A Loja ainda não cadastrou a chave PIX do Tronco. Contribua no saco, na sessão.");
@@ -166,7 +189,7 @@ async function responderTronco(c: Credencial, telefone: string, destino: string,
   const reais = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const texto = `Tronco de Beneficência: ${reais}\n\nToque em Copiar código PIX, abra o app do seu banco e escolha PIX copia e cola.` +
     (r.automatico ? " A Tesouraria recebe a confirmação sozinha." : "");
-  await enviarCodigoPix(c, telefone, destino, texto, cod);
+  await enviarCodigoPix(c, loja, telefone, destino, texto, cod, valor, "Tronco de Beneficência");
   // sem Asaas o sistema não vê o PIX cair: o irmão avisa e o Tesoureiro confere no extrato
   if (!r.automatico && r.token) {
     try {

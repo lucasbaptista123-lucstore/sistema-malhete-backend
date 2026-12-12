@@ -18,15 +18,20 @@ export async function qrTronco(contribId: string): Promise<string | null> {
   return String(qr.payload);
 }
 
-/** Data e hora do fim do dia de hoje no horário de Brasília, no formato do Asaas ("AAAA-MM-DD 23:59:59"). */
-function fimDoDia() {
-  const brasilia = new Date(Date.now() - 3 * 3600_000);
-  return { asaas: `${brasilia.toISOString().slice(0, 10)} 23:59:59`, iso: `${brasilia.toISOString().slice(0, 10)}T23:59:59-03:00` };
+/**
+ * Fim do prazo do QR das contas: 23:59:59 de Brasília do 7º dia (formato do Asaas "AAAA-MM-DD 23:59:59").
+ * 12/12 (pedido do Lucas): era só até o fim do dia; quem pedia o PIX à noite e pagava no dia seguinte recebia recusa
+ * do banco. O valor fica o do dia em que o QR foi gerado (a Loja abre mão dos juros desses dias).
+ */
+function fimDoPrazo(dias = 7) {
+  const brasilia = new Date(Date.now() - 3 * 3600_000 + dias * 86400_000);
+  const dia = brasilia.toISOString().slice(0, 10);
+  return { asaas: `${dia} 23:59:59`, iso: `${dia}T23:59:59-03:00` };
 }
 
 /**
  * PIX de contas a receber (mensalidade e outras) pedido ao Asaas: QR estático com o valor do dia (multa e juros
- * inclusos), válido até o fim do dia; o pagamento dá baixa nas contas pelo pixQrCodeId (pix_qr_baixar).
+ * inclusos), válido por 7 dias; o pagamento dá baixa nas contas pelo pixQrCodeId (pix_qr_baixar).
  * Nulo quando a Loja não usa o Asaas (o chamador monta o código na chave, como antes).
  */
 export async function qrTitulos(loja: string, titulos: string[]): Promise<{ payload: string; valor: number } | null> {
@@ -36,7 +41,7 @@ export async function qrTitulos(loja: string, titulos: string[]): Promise<{ payl
   if (!(valor > 0)) return null;
   if (d.reaproveitar) return { payload: String(d.reaproveitar), valor };
   const c = await credencial(loja);
-  const fim = fimDoDia();
+  const fim = fimDoPrazo();
   const qr = await asaas(c, "/pix/qrCodes/static", { method: "POST", body: {
     // o Asaas recusa descrição de QR com mais de 41 caracteres (05/12: "Taxa de Regularização Grande Oriente…" travou o PIX)
     addressKey: d.chave, value: valor, description: descricaoQr(String(d.descricao ?? "Conta da Loja")), format: "PAYLOAD",
