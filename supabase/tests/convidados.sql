@@ -87,6 +87,22 @@ begin
   exception when others then r := r || 'não retira quem veio | '; end;
   reset role;
 
+  -- sem WhatsApp da Loja (0147): Venerável manda à mão e marca a resposta; botão não vale para manual
+  select id into sc3 from public.sessao_convidados where sessao_id = s1 and convidado_id = c2;
+  perform set_config('request.jwt.claims', json_build_object('sub', u1, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin perform public.convite_enviado_manual(sc3, 'oi'); r := r || 'ERRO: Aprendiz mandou manual | ';
+  exception when others then r := r || 'Aprendiz não manda manual | '; end;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin perform public.convite_marcar_resposta(sc, 'vou'); r := r || 'ERRO: marcou resposta de convite pelo WhatsApp | ';
+  exception when others then r := r || 'convite pelo WhatsApp não se marca à mão | '; end;
+  perform public.convite_enviado_manual(sc3, 'Ir∴ {nome}, venha.');
+  perform public.convite_marcar_resposta(sc3, 'vou');
+  r := r || 'manual ' || (select canal || '/' || status || '/' || resposta from public.sessao_convidados where id = sc3) || ' | ';
+  reset role;
+
   -- outra Loja não vê
   insert into auth.users (id, email, aud, role, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c0c0', 'fora_cv@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000c0c0', 'role', 'authenticated')::text, true);
