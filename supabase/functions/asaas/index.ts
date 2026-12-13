@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
       const { data: ts } = await admin.from("titulos").select("id, irmao_id").eq("loja_id", loja).in("id", ids);
       if (!eu || !ts?.length || ts.some((t) => t.irmao_id !== eu)) throw new Falha("Estas contas não são suas.", 403);
       const qr = await qrTitulos(loja, ids);
-      return resposta({ ok: true, copia_cola: qr?.payload ?? null, valor: qr?.valor ?? null });
+      return resposta({ ok: true, copia_cola: qr?.payload ?? null, valor: qr?.valor ?? null, expira: qr?.expira ?? null });
     }
 
     // ---- Tesouraria: cobranças que o PRÓPRIO SISTEMA criou no Asaas e seguem abertas passam para o QR estático.

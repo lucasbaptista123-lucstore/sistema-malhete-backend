@@ -113,7 +113,8 @@ export async function enviarCobrancas(loja: string, c: Credencial, soIrmao?: str
   const { data: enc } = await admin.rpc("asaas_encargos", { p_loja: loja });
   const multa = Number(enc?.[0]?.multa ?? 0), juros = Number(enc?.[0]?.juros ?? 0);
   const encargos = { ...(multa > 0 ? { fine: { value: multa, type: "PERCENTAGE" } } : {}), ...(juros > 0 ? { interest: { value: juros } } : {}) };
-  for (const t of (pend ?? []) as Record<string, string | number | null>[]) {
+  // a diferença de multa e juros que a Loja quis sem encargos próprios (0148) vai sem multa e juros
+  for (const t of (pend ?? []) as Record<string, string | number | boolean | null>[]) {
     if (soIrmao && t.irmao_id !== soIrmao) continue;
     const cpf = String(t.cpf ?? "").replace(/\D/g, "");
     if (cpf.length !== 11 && cpf.length !== 14) { semCpf++; continue; }
@@ -135,7 +136,7 @@ export async function enviarCobrancas(loja: string, c: Credencial, soIrmao?: str
       const pg = ja?.data?.find((p: Record<string, unknown>) => !p.deleted) ?? await asaas(c, "/payments", { method: "POST", body: {
         customer: cliente, billingType: "PIX", value: Number(t.valor),
         dueDate: String(t.vencimento) < hoje ? hoje : t.vencimento, description: t.descricao, externalReference: t.titulo_id,
-        ...encargos,
+        ...(t.sem_encargos ? {} : encargos),
       } });
       // código PIX copia e cola: vai no aviso do WhatsApp (o irmão paga sem entrar no sistema)
       try {

@@ -52,7 +52,7 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
     if (opcao === "app" && p.tem_acesso !== false) {
       return await responder(c, destino, `Pague pelo Malhete, em Minhas mensalidades (QR Code e PIX copia e cola):\n${p.link}`);
     }
-    const codigos: { cod: string; valor: number; descricao: string }[] = [];
+    const codigos: { cod: string; valor: number; descricao: string; expira?: string | null }[] = [];
     // sem cobrança no Asaas (irmão sem CPF): um copia e cola só, na chave da Loja, com o total atualizado;
     // a baixa vem quando o PIX cai e o sistema reconhece quem pagou
     const semAsaas = titulos.filter((t) => !t.asaas_id && !t.pix);
@@ -72,7 +72,7 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
     }
     if (semAsaas.length && p.chave && totalSemAsaas > 0) {
       // com Asaas, um QR estático feito por ele (sem taxa, baixa sozinha); sem Asaas, o código na chave da Loja
-      let qr: { payload: string } | null = null;
+      let qr: { payload: string; valor: number; expira: string } | null = null;
       try {
         qr = await qrTitulos(loja, semAsaas.map((t) => t.id));
       } catch (e) {
@@ -85,6 +85,7 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
         }),
         valor: qr?.valor ?? totalSemAsaas,
         descricao: semAsaas.length === 1 ? semAsaas[0].descricao : `${semAsaas.length} contas da Loja`,
+        expira: qr?.expira ?? null,
       });
     }
     if (!codigos.length) return await responder(c, destino, `Não consegui gerar o PIX agora. Pague pelo Malhete:\n${p.link}`);
@@ -93,7 +94,7 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
       const texto = codigos.length === 1
         ? "Toque em Copiar código PIX, abra o app do seu banco e escolha PIX copia e cola. A baixa é automática."
         : `Cobrança ${k + 1} de ${codigos.length}: toque em Copiar código PIX e cole no app do banco. A baixa é automática.`;
-      await enviarCodigoPix(c, loja, telefone, destino, texto, x.cod, x.valor, x.descricao);
+      await enviarCodigoPix(c, loja, telefone, destino, texto, x.cod, x.valor, x.descricao, x.expira ?? null);
     }
     return;
   }
@@ -145,12 +146,13 @@ async function processar(loja: string, corpo: Record<string, unknown>) {
  */
 async function enviarCodigoPix(
   c: Credencial, loja: string, telefone: string, destino: string, texto: string, cod: string, valor: number,
-  descricao: string | null,
+  descricao: string | null, expira: string | null = null,
 ) {
   let link: string | null = null;
   try {
+    // a página vale o mesmo que o QR (0148: conta em dia vale só até o último dia sem multa)
     const { data } = await admin.rpc("pix_link_criar", {
-      p_loja: loja, p_codigo: cod, p_valor: valor, p_descricao: descricao,
+      p_loja: loja, p_codigo: cod, p_valor: valor, p_descricao: descricao, ...(expira ? { p_expira: expira } : {}),
     });
     if (typeof data === "string" && /^https?:\/\//.test(data)) link = data;
   } catch (e) {

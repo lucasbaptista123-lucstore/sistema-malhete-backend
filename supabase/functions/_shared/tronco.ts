@@ -22,10 +22,13 @@ export async function qrTronco(contribId: string): Promise<string | null> {
  * Fim do prazo do QR das contas: 23:59:59 de Brasília do 7º dia (formato do Asaas "AAAA-MM-DD 23:59:59").
  * 12/12 (pedido do Lucas): era só até o fim do dia; quem pedia o PIX à noite e pagava no dia seguinte recebia recusa
  * do banco. O valor fica o do dia em que o QR foi gerado (a Loja abre mão dos juros desses dias).
+ * 13/12 (0148): conta ainda sem multa (em dia ou na carência) faz o QR valer só até o último dia sem multa
+ * (`ate`, AAAA-MM-DD, vem de pix_qr_titulos_dados.valido_ate); senão o QR de 250 pagava a mensalidade atrasada.
  */
-function fimDoPrazo(dias = 7) {
+function fimDoPrazo(dias = 7, ate?: string | null) {
   const brasilia = new Date(Date.now() - 3 * 3600_000 + dias * 86400_000);
-  const dia = brasilia.toISOString().slice(0, 10);
+  let dia = brasilia.toISOString().slice(0, 10);
+  if (ate && /^\d{4}-\d{2}-\d{2}$/.test(ate) && ate < dia) dia = ate;
   return { asaas: `${dia} 23:59:59`, iso: `${dia}T23:59:59-03:00` };
 }
 
@@ -34,14 +37,16 @@ function fimDoPrazo(dias = 7) {
  * inclusos), válido por 7 dias; o pagamento dá baixa nas contas pelo pixQrCodeId (pix_qr_baixar).
  * Nulo quando a Loja não usa o Asaas (o chamador monta o código na chave, como antes).
  */
-export async function qrTitulos(loja: string, titulos: string[]): Promise<{ payload: string; valor: number } | null> {
+export async function qrTitulos(
+  loja: string, titulos: string[],
+): Promise<{ payload: string; valor: number; expira: string } | null> {
   const { data: d } = await admin.rpc("pix_qr_titulos_dados", { p_loja: loja, p_titulos: titulos });
   if (!d || !d.automatico || !d.chave) return null;
   const valor = Number(d.total);
   if (!(valor > 0)) return null;
-  if (d.reaproveitar) return { payload: String(d.reaproveitar), valor };
+  const fim = fimDoPrazo(7, d.valido_ate ? String(d.valido_ate) : null);
+  if (d.reaproveitar) return { payload: String(d.reaproveitar), valor, expira: fim.iso };
   const c = await credencial(loja);
-  const fim = fimDoPrazo();
   const qr = await asaas(c, "/pix/qrCodes/static", { method: "POST", body: {
     // o Asaas recusa descrição de QR com mais de 41 caracteres (05/12: "Taxa de Regularização Grande Oriente…" travou o PIX)
     addressKey: d.chave, value: valor, description: descricaoQr(String(d.descricao ?? "Conta da Loja")), format: "PAYLOAD",
@@ -51,7 +56,7 @@ export async function qrTitulos(loja: string, titulos: string[]): Promise<{ payl
   await admin.rpc("pix_qr_guardar", {
     p_id: String(qr.id), p_loja: loja, p_partes: d.partes, p_valor: valor, p_payload: String(qr.payload), p_expira: fim.iso,
   });
-  return { payload: String(qr.payload), valor };
+  return { payload: String(qr.payload), valor, expira: fim.iso };
 }
 
 /** Descrição aceita pelo Asaas no QR estático: no máximo 41 caracteres (corta na palavra e usa 40 para folga). */
