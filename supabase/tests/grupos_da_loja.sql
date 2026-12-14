@@ -8,11 +8,11 @@ begin
   insert into auth.users (id, email, aud, role) values (a, 'a@t.com', 'authenticated', 'authenticated'), (c, 'c@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l2 := public.criar_loja('L2', '2', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'C');
+  l2 := public.criar_loja('L2', '2', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'C');
   reset role;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'A');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'A');
   select id into v_caixa from public.contas_financeiras where loja_id = l and tipo = 'caixa';
 
   insert into public.grupos_dre (loja_id, nome, tipo, codigo, ordem) values (l, '  Campanhas  ', 'receita', 'x', 1);

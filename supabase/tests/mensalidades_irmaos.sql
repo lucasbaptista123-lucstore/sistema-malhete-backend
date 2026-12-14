@@ -8,7 +8,7 @@ begin
     (t, 'mi@t.com', 'authenticated', 'authenticated', now()), (x, 'mx@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   insert into public.irmaos (loja_id, nome, telefone, cim, data_iniciacao, cpf, email) values (l, 'Antonio Pago', '12999990001', 'M1', '2020-01-01', '00000015202', 'i152x5353@teste.com') returning id into i_a;
   insert into public.irmaos (loja_id, user_id, nome, telefone, cim, data_iniciacao, cpf, email) values (l, x, 'Bento Devedor', '12999990002', 'M2', '2020-01-01', '00000015385', 'i153x5353@teste.com') returning id into i_b;
   select id into banco from public.contas_financeiras where loja_id = l and tipo = 'banco';

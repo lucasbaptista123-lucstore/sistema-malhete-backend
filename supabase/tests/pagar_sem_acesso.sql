@@ -8,7 +8,7 @@ begin
     (t, 'tsa@t.com', 'authenticated', 'authenticated', now()), (u, 'usa@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'Sao Paulo', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'Sao Paulo', 'SP', 'T');
   select id into cx from public.contas_financeiras where loja_id = l and tipo = 'banco';
   reset role;
   perform set_config('request.jwt.claims', '', true);

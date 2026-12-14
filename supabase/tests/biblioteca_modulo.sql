@@ -4,7 +4,7 @@ do $$ declare t uuid := gen_random_uuid(); a uuid := gen_random_uuid(); l uuid; 
     (a, 'bma@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, a, 'Aprendiz A', 1, 'BA', '2025-01-01', '52998224725', 'ba@teste.com');
   insert into public.atas (loja_id, importada, data_sessao, grau, numero, texto) values (l, true, '2025-03-01', 1, 1, 'Ata de Aprendiz') returning id into a1;
   insert into public.atas (loja_id, importada, data_sessao, grau, numero, texto) values (l, true, '2025-04-01', 3, 2, 'Ata de Mestre') returning id into a3;

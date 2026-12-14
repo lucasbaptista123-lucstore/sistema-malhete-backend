@@ -4,7 +4,7 @@ begin
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (t, 'co@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   begin insert into public.irmaos (loja_id, nome, cpf, email, cim, data_iniciacao) values (l, 'José', '52998224725', 'j@x.com', 'C1', '2020-01-01');
     r := r || 'só primeiro nome=PERMITIU (ERRO) | '; exception when others then r := r || 'só primeiro nome=bloqueado | '; end;
   insert into public.irmaos (loja_id, nome, cim, data_iniciacao) values (l, 'Irmão do GOB', 'GOB1', '2015-03-01') returning id into i;

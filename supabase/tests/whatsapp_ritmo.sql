@@ -3,7 +3,7 @@ do $$ declare t uuid := gen_random_uuid(); l uuid; r text := ''; j jsonb; n int;
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (t, 'twr@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao, telefone) values
     (l, 'Irmão Um Silva', 3, 'W1', '2015-01-01', '12999990001'), (l, 'Irmão Dois Silva', 3, 'W2', '2015-01-01', '12999990002'),
     (l, 'Irmão Tres Silva', 3, 'W3', '2015-01-01', null);

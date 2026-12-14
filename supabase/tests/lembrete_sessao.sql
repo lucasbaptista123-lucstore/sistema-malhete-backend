@@ -6,7 +6,7 @@ begin
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (se, 'lem@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', se, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
   reset role;
   insert into public.irmaos (loja_id, nome, grau, telefone, cim, data_iniciacao, cpf, email) values
     (l, 'A respondeu', 3, '12999990001', 'L1', '2020-01-01', '00000013331', 'i133x5654@teste.com') returning id into i_a;

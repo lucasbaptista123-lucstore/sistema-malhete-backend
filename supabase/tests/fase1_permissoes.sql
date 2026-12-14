@@ -7,7 +7,7 @@ declare
   c uuid := gen_random_uuid(); -- cria Loja 2
   l1 uuid; l2 uuid; v_irmao_b uuid; v_irmao_a uuid; v_gestao uuid;
   rito uuid := (select id from public.ritos where sigla = 'REAA');
-  ori uuid := (select id from public.orientes where uf = 'SP');
+  ori uuid := (select id from public.orientes where nome = 'GOB-SP');
   r text := '';
   n int;
 begin

@@ -9,7 +9,7 @@ begin
     (u2, 'ir_rito@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Rito', '1', (select id from public.orientes where uf = 'SP'), reaa, 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Rito', '1', (select id from public.orientes where nome = 'GOB-SP'), reaa, 'X', 'SP', 'Venerável');
   reset role;
   -- cargo que o York não tem, com mandato
   select c.id into c_so from public.loja_cargos c where c.loja_id = l

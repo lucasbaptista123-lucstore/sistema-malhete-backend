@@ -8,7 +8,7 @@ begin
     insert into auth.users (id, email, aud, role, email_confirmed_at) values (u, lower(rito) || '@t.com', 'authenticated', 'authenticated', now());
     perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
     set local role authenticated;
-    l := public.criar_loja('Loja ' || rito, '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = rito), 'X', 'SP', 'Venerável');
+    l := public.criar_loja('Loja ' || rito, '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = rito), 'X', 'SP', 'Venerável');
     select count(*) into n from public.loja_cargos where loja_id = l;
     select string_agg(nome, '/' order by codigo) into s from public.loja_cargos where loja_id = l and codigo in ('veneravel', 'secretario', 'tesoureiro', 'chanceler', 'hospitaleiro', 'orador');
     r := r || format('%s: %s cargos, %s, docs sem cargo=%s, tem_config=%s | ', rito, n, s,

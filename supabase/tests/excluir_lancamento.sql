@@ -4,7 +4,7 @@ do $$ declare t uuid := gen_random_uuid(); x uuid := gen_random_uuid(); l uuid; 
     (x, 'telx@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   select id into cx from public.contas_financeiras where loja_id = l and tipo = 'banco';
   select saldo into s0 from public.contas_saldo where conta_id = cx;
   insert into public.lancamentos (loja_id, conta_id, categoria_id, tipo, valor, data, competencia, descricao)

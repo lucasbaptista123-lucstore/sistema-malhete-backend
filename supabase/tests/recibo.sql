@@ -5,7 +5,7 @@ do $$ declare t uuid := gen_random_uuid(); x uuid := gen_random_uuid(); y uuid :
     (x, 'rcx@t.com', 'authenticated', 'authenticated', now()), (y, 'rcy@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   select id into cx from public.contas_financeiras where loja_id = l and tipo = 'banco';
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, x, 'Irmão X', 3, 'RX', '2015-01-01', '52998224725', 'i172x4871@teste.com') returning id into ix;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, y, 'Irmão Y', 3, 'RY', '2015-01-01', '00000017329', 'i173x4871@teste.com');

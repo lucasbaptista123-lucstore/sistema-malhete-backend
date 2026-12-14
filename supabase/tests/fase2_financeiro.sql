@@ -11,7 +11,7 @@ declare
   v_cat_aluguel uuid; v_cat_rec uuid; v_cat_tronco uuid; v_cat_l2 uuid;
   v_forn uuid; v_centro uuid; v_grupo uuid; v_tit uuid; v_baixa uuid; v_mens_b uuid; v_lanc uuid;
   rito uuid := (select id from public.ritos where sigla = 'REAA');
-  ori uuid := (select id from public.orientes where uf = 'SP');
+  ori uuid := (select id from public.orientes where nome = 'GOB-SP');
   r text := '';
   n int;
   s numeric;

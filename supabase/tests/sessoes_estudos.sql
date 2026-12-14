@@ -8,7 +8,7 @@ begin
     (vm, 'evm@t.com', 'authenticated', 'authenticated', now()), (v1, 'ev1@t.com', 'authenticated', 'authenticated', now()), (ir, 'eir@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', vm, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Estudos', '5', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Estudos', '5', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, v1, 'Vigilante Lima', 3, 'ES1', '2015-01-01', '39053344705', 'ev1@teste.com') returning id into i_v1;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ir, 'Companheiro Reis', 2, 'ES2', '2024-01-01', '86288366757', 'eir@teste.com') returning id into i_ir;
   insert into public.gestoes (loja_id, nome, inicio, fim) values (l, 'G', current_date - 1, current_date + 300) returning id into g;

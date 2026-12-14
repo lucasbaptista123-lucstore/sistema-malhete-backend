@@ -10,7 +10,7 @@ declare
   v_tit uuid; v_mens uuid; v_lanc uuid; v_res jsonb;
   i_mens uuid; i_aluguel uuid; i_tarifa uuid; i_dep uuid; i_dup uuid; i_lanc uuid;
   rito uuid := (select id from public.ritos where sigla = 'REAA');
-  ori uuid := (select id from public.orientes where uf = 'SP');
+  ori uuid := (select id from public.orientes where nome = 'GOB-SP');
   r text := '';
   n int;
   s numeric;

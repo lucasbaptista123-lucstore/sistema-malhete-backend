@@ -5,7 +5,7 @@ do $$ declare t uuid := gen_random_uuid(); a uuid := gen_random_uuid(); m uuid :
     (a, 'eva@t.com', 'authenticated', 'authenticated', now()), (m, 'evm@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, a, 'Aprendiz A', 1, 'EA', '2025-01-01', '00000012360', 'i123x5944@teste.com'), (l, m, 'Mestre M', 3, 'EM', '2015-01-01', '00000012440', 'i124x5944@teste.com');
   insert into public.eventos (loja_id, titulo, data, familia) values (l, 'Jantar de fim de ano', current_date + 20, true) returning id into e1;
   insert into public.eventos (loja_id, titulo, data, grau_minimo) values (l, 'Palestra de Mestres', current_date + 10, 3) returning id into e2;

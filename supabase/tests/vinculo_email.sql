@@ -8,7 +8,7 @@ begin
     (x,'irmao.x@t.com','authenticated','authenticated',null,now());
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L','1',(select id from public.orientes where uf='SP'),(select id from public.ritos where sigla='REAA'),'X','SP','A');
+  l := public.criar_loja('L','1',(select id from public.orientes where nome = 'GOB-SP'),(select id from public.ritos where sigla='REAA'),'X','SP','A');
   insert into public.irmaos (loja_id, nome, email, cim, data_iniciacao, cpf) values (l, 'Irmão B','irmao.b@t.com', 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000018562'),(l, 'Irmão X','irmao.x@t.com', 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000018643');
   reset role; perform set_config('request.jwt.claims', json_build_object('sub', x, 'role', 'authenticated')::text, true); set local role authenticated;
   n := public.vincular_por_email(); r := r || format('X sem confirmar vincula=%s (esperado 0) | ', n);

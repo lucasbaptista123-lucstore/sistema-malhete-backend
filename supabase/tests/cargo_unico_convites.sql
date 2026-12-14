@@ -9,7 +9,7 @@ begin
     (outro, 'outro@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', se, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
   select id into i_se from public.irmaos where loja_id = l and user_id = se;
   insert into public.irmaos (loja_id, nome, grau, telefone, email, cim, data_iniciacao, cpf) values (l, 'João Novo', 3, '12999990009', 'joao@t.com', 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000010316') returning id into i_x;
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, 'Irmão Y', 3, 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000010405', 'i104x9962@teste.com') returning id into i_y;

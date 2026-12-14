@@ -10,7 +10,7 @@ begin
     (ir, 'exir@t.com', 'authenticated', 'authenticated'), (ot, 'exot@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', vm, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Extrato', '9', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Extrato', '9', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, te, 'Tesoureiro Ex', 3, 'EX1', '2015-01-01', '39053344705', 'exte@teste.com') returning id into i_te;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ir, 'Irmão Extrato', 3, 'EX2', '2018-01-01', '86288366757', 'exir@teste.com') returning id into i_ir;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ot, 'Outro Irmão', 2, 'EX3', '2021-01-01', '00000014575', 'exot@teste.com') returning id into i_ot;

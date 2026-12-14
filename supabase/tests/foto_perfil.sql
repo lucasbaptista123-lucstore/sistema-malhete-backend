@@ -7,7 +7,7 @@ begin
     (se, 'f1@t.com', 'authenticated', 'authenticated', now()), (ap, 'f2@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', se, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
   select id into i_se from public.irmaos where loja_id = l and user_id = se;
   insert into public.irmaos (loja_id, user_id, nome, cim, data_iniciacao, cpf, email) values (l, ap, 'Irmão Ap', '9', '2020-01-01', '00000018724', 'i187x729@teste.com') returning id into i_ap;
   reset role;

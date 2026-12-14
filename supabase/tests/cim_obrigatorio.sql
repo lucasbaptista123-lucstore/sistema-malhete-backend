@@ -6,7 +6,7 @@ begin
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (se, 'cim@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', se, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Sec');
   r := r || 'fundador sem CIM cria a loja=ok | ';
   select id into i_old from public.irmaos where loja_id = l and user_id = se;
   update public.irmaos set telefone = '12999999999' where id = i_old;

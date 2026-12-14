@@ -10,7 +10,7 @@ begin
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (t, 'twc@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'Sao Paulo', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'Sao Paulo', 'SP', 'T');
   reset role;
   perform set_config('malhete.sistema', 'on', true);
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao, situacao, telefone) values

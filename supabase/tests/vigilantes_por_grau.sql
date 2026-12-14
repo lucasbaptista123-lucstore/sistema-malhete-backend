@@ -12,7 +12,7 @@ begin
     (u2, 'v2_vg@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Vig', '1', (select id from public.orientes where uf = 'SP'), reaa, 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Vig', '1', (select id from public.orientes where nome = 'GOB-SP'), reaa, 'X', 'SP', 'Venerável');
   reset role;
   select id into g from public.gestoes where loja_id = l limit 1;
   if g is null then insert into public.gestoes (loja_id, nome, inicio, fim) values (l, 'G', current_date - 1, current_date + 365) returning id into g; end if;

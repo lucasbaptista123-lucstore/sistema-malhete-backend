@@ -7,7 +7,7 @@ begin
   insert into auth.users (id, email, aud, role) values (v, 'v@t.com', 'authenticated', 'authenticated'), (se, 'se@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', v, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'V', 3::smallint);
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'V', 3::smallint);
   select id, grau into i_v, n from public.irmaos where loja_id = l and user_id = v;
   r := r || format('quem cadastrou a loja entra como=%s (esperado 3) | ', n);
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, se, 'Irmão Secretário', 3, 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000013684', 'i136x6572@teste.com') returning id, grau into i_se, n;
@@ -53,7 +53,7 @@ begin
   insert into auth.users (id, email, aud, role) values (t, 't@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T', 1::smallint);
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T', 1::smallint);
   select id into i_t from public.irmaos where loja_id = l and user_id = t;
   insert into public.gestoes (loja_id, nome, inicio, fim) values (l, 'G', current_date - 1, current_date + 300) returning id into g;
   insert into public.mandatos (loja_id, gestao_id, irmao_id, cargo_id, inicio, fim)

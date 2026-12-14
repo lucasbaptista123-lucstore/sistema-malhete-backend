@@ -5,7 +5,7 @@ do $$ declare t uuid := gen_random_uuid(); x uuid := gen_random_uuid(); l uuid; 
     (x, 'pax@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, x, 'Irmão X', 3, 'PX', '2015-01-01', '00000016276', 'i162x6324@teste.com');
   select id into c1 from public.loja_cargos where loja_id = l and codigo = 'primeiro_vigilante';
   update public.loja_cargos set permissoes = permissoes || array['tesouraria.ler', 'mural.publicar'] where id = c1;

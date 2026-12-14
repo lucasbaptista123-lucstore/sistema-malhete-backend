@@ -9,7 +9,7 @@ begin
   insert into auth.users (id, email, aud, role) values (a, 'a@t.com', 'authenticated', 'authenticated'), (t, 't@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'A');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'A');
   select id into v_a from public.irmaos where loja_id = l and user_id = a;
   select id into v_caixa from public.contas_financeiras where loja_id = l and tipo = 'caixa';
   select id into v_cat from public.categorias_financeiras where loja_id = l and codigo = 'doacoes';

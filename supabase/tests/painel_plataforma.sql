@@ -6,7 +6,7 @@ begin
   insert into public.plataforma_admins (user_id) values (a);
   perform set_config('request.jwt.claims', json_build_object('sub', x, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja X', '9', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'X');
+  l := public.criar_loja('Loja X', '9', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'X');
   begin
     perform * from public.plataforma_lojas();
     r := r || 'irmão comum vê painel=PERMITIU (ERRO) | ';

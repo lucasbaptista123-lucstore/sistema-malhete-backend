@@ -3,7 +3,7 @@ do $$ declare t uuid := gen_random_uuid(); l uuid; a uuid; b uuid; c uuid; r tex
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (t, 'tme@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao) values (l, 'Irmão Ana Silva', 3, 'E1', '2015-01-01') returning id into a;
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao) values (l, 'Irmão Beto Silva', 3, 'E2', '2015-01-01') returning id into b;
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao) values (l, 'Irmão Caio Silva', 3, 'E3', '2015-01-01') returning id into c;

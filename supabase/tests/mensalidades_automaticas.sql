@@ -8,7 +8,7 @@ begin
   insert into auth.users (id, email, aud, role) values (v, 'ma@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', v, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'V');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'V');
   select id into i_v from public.irmaos where loja_id = l and user_id = v;
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, 'Paga Sempre', 3, 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000017671', 'p@teste.com') returning id into i_paga;
   insert into public.irmaos (loja_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, 'Foi Desmarcado', 3, 'T'||left(gen_random_uuid()::text,8), current_date - 400, '00000017752', 'd@teste.com') returning id into i_desm;

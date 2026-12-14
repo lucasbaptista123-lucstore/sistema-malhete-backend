@@ -8,7 +8,7 @@ begin
     (vm, 'tbvm@t.com', 'authenticated', 'authenticated', now()), (te, 'tbte@t.com', 'authenticated', 'authenticated', now()), (ir, 'tbir@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', vm, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Tronco B', '8', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Tronco B', '8', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, te, 'Tesoureiro Tb', 3, 'TB1', '2015-01-01', '39053344705', 'tbte@teste.com') returning id into i_te;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ir, 'Irmão Doador B', 2, 'TB2', '2020-01-01', '86288366757', 'tbir@teste.com') returning id into i_ir;
   insert into public.gestoes (loja_id, nome, inicio, fim) values (l, 'G', current_date - 1, current_date + 300) returning id into g;

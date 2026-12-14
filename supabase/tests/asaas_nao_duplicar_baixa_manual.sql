@@ -7,7 +7,7 @@ do $$ declare t uuid := gen_random_uuid(); l uuid; cx uuid; t1 uuid; t2 uuid; j 
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (t, 'tdup@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   select id into cx from public.contas_financeiras where loja_id = l and tipo = 'banco';
   reset role;
   select id into cat from public.categorias_financeiras where loja_id = l and tipo = 'despesa' order by nome limit 1;

@@ -7,7 +7,7 @@ begin
     (vm, 'mvm@t.com', 'authenticated', 'authenticated', now()), (ap, 'map@t.com', 'authenticated', 'authenticated', now()), (me, 'mme@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', vm, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Mural', '4', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Mural', '4', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ap, 'Aprendiz Silva', 1, 'MU1', '2025-01-01', '39053344705', 'map@teste.com') returning id into i_ap;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, me, 'Mestre Souza', 3, 'MU2', '2015-01-01', '86288366757', 'mme@teste.com') returning id into i_me;
   reset role;

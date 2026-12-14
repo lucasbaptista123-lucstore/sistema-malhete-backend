@@ -12,7 +12,7 @@ begin
     (ot, 'fhot@t.com', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', vm, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Ficha', '8', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Ficha', '8', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'Venerável');
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ch, 'Chanceler Fh', 3, 'FH1', '2015-01-01', '39053344705', 'fhch@teste.com') returning id into i_ch;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, se, 'Secretario Fh', 3, 'FH2', '2015-01-01', '86288366757', 'fhse@teste.com') returning id into i_se;
   insert into public.irmaos (loja_id, user_id, nome, grau, cim, data_iniciacao, cpf, email) values (l, ir, 'Irmao Fh', 3, 'FH3', '2018-01-01', '00000014575', 'fhir@teste.com') returning id into i_ir;

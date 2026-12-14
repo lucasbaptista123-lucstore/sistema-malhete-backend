@@ -12,7 +12,7 @@ begin
     (u1, 'ap_cv@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('Loja Conv', '1', (select id from public.orientes where uf = 'SP'), reaa, 'X', 'SP', 'Venerável');
+  l := public.criar_loja('Loja Conv', '1', (select id from public.orientes where nome = 'GOB-SP'), reaa, 'X', 'SP', 'Venerável');
   reset role;
   perform set_config('malhete.sistema', 'on', true);
   insert into public.irmaos (loja_id, nome, grau, situacao, user_id, telefone) values (l, 'Irmão Aprendiz', 1, 'ativo', u1, '11988887777') returning id into i1;

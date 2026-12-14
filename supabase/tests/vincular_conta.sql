@@ -3,7 +3,7 @@ do $$ declare t uuid := gen_random_uuid(); l uuid; cx uuid; lan uuid; tit uuid; 
   insert into auth.users (id, email, aud, role, email_confirmed_at) values (t, 'vc@t.com', 'authenticated', 'authenticated', now());
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  l := public.criar_loja('L', '1', (select id from public.orientes where uf = 'SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
+  l := public.criar_loja('L', '1', (select id from public.orientes where nome = 'GOB-SP'), (select id from public.ritos where sigla = 'REAA'), 'X', 'SP', 'T');
   select id into cx from public.contas_financeiras where loja_id = l and tipo = 'banco';
   insert into public.titulos (loja_id, natureza, descricao, categoria_id, valor, vencimento, competencia)
   values (l, 'pagar', 'Aluguel do templo', (select id from public.categorias_financeiras where loja_id = l and codigo = 'templo'), 1200, current_date, current_date) returning id into tit;
