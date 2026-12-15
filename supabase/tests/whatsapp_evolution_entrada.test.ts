@@ -1,0 +1,26 @@
+(Deno as any).serve = () => {};
+const { daEvolution } = await import("file:///Users/lucas/sistema-malhete/supabase/functions/whatsapp-webhook/index.ts");
+let f = 0; const ok = (n: string, c: boolean, d?: unknown) => { if (!c) { f++; console.log("✗", n, JSON.stringify(d)); } else console.log("✓", n); };
+const base = (message: unknown, key: Record<string, unknown> = {}) => ({ event: "messages.upsert", instance: "x", apikey: "k",
+  data: { key: { id: "ID1", fromMe: false, remoteJid: "5511977776666@s.whatsapp.net", ...key }, message, pushName: "Irmão" } });
+let r: any = daEvolution(base({ conversation: "1" }));
+ok("texto", r.EventType === "messages" && r.message.text === "1" && r.message.chatid === "5511977776666@s.whatsapp.net" && r.message.sender_pn === r.message.chatid, r);
+r = daEvolution(base({ conversation: "sim" }, { remoteJid: "3204911@lid", remoteJidAlt: "5511977776666@s.whatsapp.net" }));
+ok("@lid usa o telefone alternativo", r.message.chatid === "5511977776666@s.whatsapp.net", r);
+r = daEvolution(base({ buttonsResponseMessage: { selectedButtonId: "rsvp:sim:tok", selectedDisplayText: "Sim" } }));
+ok("botão (buttonsResponseMessage)", r.message.buttonOrListid === "rsvp:sim:tok", r);
+r = daEvolution(base({ templateButtonReplyMessage: { selectedId: "pag:pix:tok" } }));
+ok("botão (templateButtonReplyMessage)", r.message.buttonOrListid === "pag:pix:tok", r);
+r = daEvolution(base({ interactiveResponseMessage: { body: { text: "Vou" }, nativeFlowResponseMessage: { name: "quick_reply", paramsJson: JSON.stringify({ id: "cv:sim:tok", display_text: "Vou" }) } } }));
+ok("botão (interactiveResponseMessage / paramsJson)", r.message.buttonOrListid === "cv:sim:tok", r);
+r = daEvolution(base({ conversation: "oi" }, { fromMe: true }));
+ok("mensagem do próprio número marcada fromMe", r.message.fromMe === true, r);
+r = daEvolution(base({ conversation: "oi" }, { remoteJid: "1203@g.us", participant: "5511@s.whatsapp.net" }));
+ok("grupo marcado", r.message.isGroup === true, r);
+r = daEvolution({ event: "connection.update", data: { state: "open" } });
+ok("conexão aberta vira connected", r.EventType === "connection" && r.instance.status === "connected", r);
+r = daEvolution({ event: "CONNECTION_UPDATE", data: { state: "close" } });
+ok("conexão fechada vira disconnected", r.instance.status === "disconnected", r);
+r = daEvolution({ event: "messages.update", data: {} });
+ok("outros eventos não viram mensagem", r.EventType !== "messages", r);
+console.log(f ? `✗ ${f} falharam` : "✓ tudo certo"); Deno.exit(f ? 1 : 0);

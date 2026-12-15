@@ -3,7 +3,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { admin, CHAVE_PUBLICA, Falha, SUPABASE_URL } from "./asaas.ts";
-import { credencialWhats, numeroWhats, uazapi } from "./uazapi.ts";
+import { credencialWhats, numeroWhats, enviarSimples } from "./uazapi.ts";
 
 const BUCKET = "secretaria";
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -38,10 +38,8 @@ export async function enviarCodigo(ctx: Ctx, idAss: string) {
   await admin.from("documento_assinaturas").update({
     codigo_hash: await sha256(`${a.id}:${codigo}`), codigo_expira: new Date(Date.now() + 10 * 60_000).toISOString(), codigo_tentativas: 0,
   }).eq("id", a.id);
-  await uazapi("/send/text", { method: "POST", token: c.token, body: {
-    number: numeroWhats(tel),
-    text: `Sistema Malhete: seu código para assinar ${d.tipo} nº ${d.numero} como ${a.cargo_nome} é *${codigo}*. Vale por 10 minutos. Não compartilhe.`,
-  } });
+  await enviarSimples(c, numeroWhats(tel),
+    `Sistema Malhete: seu código para assinar ${d.tipo} nº ${d.numero} como ${a.cargo_nome} é *${codigo}*. Vale por 10 minutos. Não compartilhe.`);
   return { canal: "whatsapp" as const, telefone: mascaraTel(tel) };
 }
 

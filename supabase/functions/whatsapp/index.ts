@@ -8,7 +8,10 @@
 // Permissões conferidas no banco com o JWT de quem chamou.
 import { admin, CORS, Falha, iguais, resposta, SUPABASE_URL, usuarioDe } from "../_shared/asaas.ts";
 import { enviarPush, usuarioDoIrmao } from "../_shared/push.ts";
-import { atualizarStatus, configurarWebhook, credencialWhats, enviarTexto, linkEmBotao, numeroWhats, temAdmin, uazapi, type Credencial } from "../_shared/uazapi.ts";
+import {
+  atualizarStatus, configurarWebhook, credencialWhats, criarInstanciaEvolution, desconectarInstancia, ehEvolution, enviarBotoes, enviarLote,
+  enviarSimples, enviarTexto, linkEmBotao, loteEvolution, numeroWhats, pedirConexao, temAdmin, temEvolution, uazapi, type Credencial, type ItemLote,
+} from "../_shared/uazapi.ts";
 
 async function exigirRpc(usuario: ReturnType<typeof usuarioDe>, fn: string, args: Record<string, unknown>, msg: string) {
   const { data, error } = await usuario.rpc(fn, args);
@@ -22,6 +25,8 @@ async function pode(usuario: ReturnType<typeof usuarioDe>, loja: string, perms: 
   }
   return false;
 }
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
 const RODAPE_CONVOCACAO = "Toque em um dos botões. Se não aparecerem, responda 1 (sim) ou 2 (não).";
 const RODAPE_JUSTIFICATIVA = "Se o botão não aparecer, basta responder esta mensagem com o motivo.";
@@ -52,10 +57,7 @@ async function disparar(envio: Envio) {
       choices: [`Justificar ausência|just:ok:${d.token}`] }
       : { number: numeroWhats(d.telefone!), type: "text", text: texto(d) });
 
-  const lote = await uazapi("/sender/advanced", {
-    method: "POST", token: c.token,
-    body: { delayMin: 30, delayMax: 45, info: `Malhete ${envio.tipo} ${envio.id}`, messages },
-  });
+  const lote = await enviarLote(envio.loja_id, c, messages as ItemLote[], 30, 45, `Malhete ${envio.tipo} ${envio.id}`);
   await admin.from("envio_destinatarios").update({ status: "enviado", enviado_em: new Date().toISOString() }).in("id", lista.map((d) => d.id));
   await admin.from("envios").update({ lote_externo: lote?.folder_id ?? null }).eq("id", envio.id);
   if (envio.tipo === "justificativa") await admin.rpc("whatsapp_abrir_justificativas", { p_envio: envio.id });
@@ -90,10 +92,7 @@ async function dispararConvites(sessao: string, ids: string[], auth: string) {
     choices: [`Vou|cv:sim:${d.token}`, `Não poderei ir|cv:nao:${d.token}`],
   }));
   try {
-    await uazapi("/sender/advanced", {
-      method: "POST", token: c.token,
-      body: { delayMin: 30, delayMax: 45, info: `Malhete convite ${sessao}`, messages },
-    });
+    await enviarLote(s.loja_id, c, messages as ItemLote[], 30, 45, `Malhete convite ${sessao}`);
   } catch (e) {
     await admin.rpc("convites_marcar", { p_ids: vai.map((d) => d.id), p_status: "falhou", p_usuario: u?.user?.id ?? null, p_erro: String(e).slice(0, 300) });
     throw e;
@@ -126,9 +125,7 @@ Deno.serve(async (req) => {
             // se o servidor recusar os botões, vai o texto inteiro, com o link, sem prévia
             const semLink = linkEmBotao(n.mensagem)?.texto ?? n.mensagem;
             try {
-              await uazapi("/send/menu", { method: "POST", token: c.token, body: {
-                number: numeroWhats(n.telefone), type: "button", text: semLink, choices: n.botoes, footerText: "Sistema Malhete", delay: 1500,
-              } });
+              await enviarBotoes(c, numeroWhats(n.telefone), semLink, n.botoes, "Sistema Malhete", 1500);
             } catch (e) {
               console.error("botões da fila", n.id, e);
               let texto = n.mensagem;
@@ -136,7 +133,7 @@ Deno.serve(async (req) => {
                 const { data: link } = await admin.rpc("whatsapp_link_mensalidades");
                 texto = `${n.mensagem}\n\nPague com PIX pelo sistema: ${link ?? ""}`;
               }
-              await uazapi("/send/text", { method: "POST", token: c.token, body: { number: numeroWhats(n.telefone), text: texto, linkPreview: false, delay: 1500 } });
+              await enviarSimples(c, numeroWhats(n.telefone), texto, 1500);
             }
           } else {
             // link no fim vira o botão (convite: "Acessar o sistema"), sem o cartão de prévia
@@ -161,6 +158,17 @@ Deno.serve(async (req) => {
         if (pos < itens.length - 1) await new Promise((r) => setTimeout(r, 30000 + Math.random() * 15000));
       }
       return resposta({ ok: true, enviados, falhas });
+    }
+
+    // ---- continuação de um lote da Evolution (a própria função chama, perto do limite de tempo)
+    if (corpo0.acao === "lote_continuar") {
+      if (!iguais(req.headers.get("x-cron-secret") ?? "", Deno.env.get("CRON_SECRET") ?? "")) throw new Falha("Não autorizado.", 401);
+      const c = await credencialWhats(String(corpo0.loja_id ?? ""));
+      if (!c || !ehEvolution(c)) throw new Falha("Loja sem WhatsApp na Evolution.");
+      const itens = (Array.isArray(corpo0.itens) ? corpo0.itens : []) as ItemLote[];
+      EdgeRuntime.waitUntil(loteEvolution(String(corpo0.loja_id), c, itens, Number(corpo0.delayMin) || 30, Number(corpo0.delayMax) || 45,
+        String(corpo0.info ?? "")).catch((e) => console.error("lote continuar", e)));
+      return resposta({ ok: true, faltam: itens.length });
     }
 
     // ---- rotina (pg_cron 9h): no dia da sessão, lembra quem foi convocado e não respondeu
@@ -245,7 +253,13 @@ Deno.serve(async (req) => {
         await admin.rpc("whatsapp_salvar", { p_loja: loja, p_instancia: (nova?.name ?? inst.name ?? nome) as string, p_token: token });
         return (await credencialWhats(loja))!;
       };
-      let c = await credencialWhats(loja) ?? await criarInstancia();
+      // 15/12/2026: com a chave da Evolution configurada, Loja nova e Loja ainda na UazAPI passam para a Evolution
+      let c = await credencialWhats(loja);
+      if (temEvolution() && (!c || !ehEvolution(c))) {
+        await criarInstanciaEvolution(loja);
+        c = (await credencialWhats(loja))!;
+      }
+      c ??= await criarInstancia();
       let atual;
       try {
         atual = await atualizarStatus(loja, c);
@@ -253,20 +267,22 @@ Deno.serve(async (req) => {
         // instância apagada na UazAPI (ex.: troca de aparelho): cria outra e segue
         const http = (e as { http?: number }).http;
         if (http !== 401 && http !== 404) throw e;
-        c = await criarInstancia();
+        if (ehEvolution(c)) await criarInstanciaEvolution(loja);
+        c = ehEvolution(c) ? (await credencialWhats(loja))! : await criarInstancia();
         atual = await atualizarStatus(loja, c);
       }
       await configurarWebhook(loja, c, SUPABASE_URL);
       if (atual.status === "conectado") return resposta({ ok: true, ...atual });
-      await uazapi("/instance/connect", { method: "POST", token: c.token, body: {} });
+      const qr = await pedirConexao(c);
       await new Promise((r) => setTimeout(r, 1500));
-      return resposta({ ok: true, ...(await atualizarStatus(loja, c)) });
+      const depois = await atualizarStatus(loja, c);
+      return resposta({ ok: true, ...depois, ...(qr && depois.status !== "conectado" ? qr : {}) });
     }
 
     if (corpo.acao === "desconectar") {
       const c = await credencialWhats(loja);
       if (c) {
-        await uazapi("/instance/disconnect", { method: "POST", token: c.token, body: {} }).catch(() => null);
+        await desconectarInstancia(c).catch(() => null);
         await admin.rpc("whatsapp_atualizar", { p_loja: loja, p_status: "desconectado", p_numero: null, p_perfil: null, p_erro: null });
       }
       return resposta({ ok: true });

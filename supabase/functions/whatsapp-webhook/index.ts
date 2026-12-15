@@ -3,7 +3,7 @@
 // Responde 200 na hora (recomendação da UazAPI) e processa em seguida: botões e textos dos irmãos
 // viram confirmação de presença, motivo ou justificativa, e o irmão recebe a resposta.
 import { admin, asaas, credencial, iguais, resposta } from "../_shared/asaas.ts";
-import { credencialWhats, numeroWhats, responder, uazapi, type Credencial } from "../_shared/uazapi.ts";
+import { credencialWhats, ehEvolution, enviarBotoes, enviarSimples, numeroWhats, responder, type Credencial } from "../_shared/uazapi.ts";
 import { pixCopiaECola } from "../_shared/pix.ts";
 import { qrTitulos, qrTronco } from "../_shared/tronco.ts";
 
@@ -14,11 +14,54 @@ type Mensagem = {
   text?: string; buttonOrListid?: string; wasSentByApi?: boolean;
 };
 
-async function processar(loja: string, corpo: Record<string, unknown>) {
+/**
+ * Aviso da Evolution (15/12/2026) no formato que o resto deste arquivo já lê (o da UazAPI).
+ * Conversa pelo @lid: o telefone vem no campo alternativo. Toque em botão: o id vem em um destes formatos,
+ * conforme o aparelho: buttonsResponseMessage, templateButtonReplyMessage, interactiveResponseMessage (paramsJson) ou lista.
+ */
+export function daEvolution(b: Record<string, unknown>): Record<string, unknown> {
+  const ev = String(b.event ?? "").toLowerCase().replace(/_/g, ".");
+  const d = (b.data ?? {}) as Record<string, any>;
+  if (ev === "connection.update") {
+    const st = String(d.state ?? "");
+    return { EventType: "connection", instance: { status: st === "open" ? "connected" : st === "connecting" ? "connecting" : "disconnected" } };
+  }
+  if (ev !== "messages.upsert") return { EventType: ev || "vazio" };
+  const key = (d.key ?? {}) as Record<string, any>;
+  let m = (d.message ?? {}) as Record<string, any>;
+  if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
+  if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
+  const remoto = String(key.remoteJid ?? "");
+  const isGroup = remoto.endsWith("@g.us");
+  const jids = [key.remoteJid, key.remoteJidAlt, key.senderPn, d.remoteJidAlt].filter(Boolean).map(String);
+  const telefone = isGroup ? remoto : (jids.find((j) => j.endsWith("@s.whatsapp.net")) ?? remoto);
+  let botao = m.buttonsResponseMessage?.selectedButtonId ?? m.templateButtonReplyMessage?.selectedId
+    ?? m.listResponseMessage?.singleSelectReply?.selectedRowId ?? null;
+  const nf = m.interactiveResponseMessage?.nativeFlowResponseMessage;
+  if (!botao && nf?.paramsJson) {
+    try { botao = JSON.parse(nf.paramsJson)?.id ?? null; } catch { botao = null; }
+  }
+  const texto = m.conversation ?? m.extendedTextMessage?.text ?? m.buttonsResponseMessage?.selectedDisplayText
+    ?? m.templateButtonReplyMessage?.selectedDisplayText ?? m.interactiveResponseMessage?.body?.text
+    ?? m.imageMessage?.caption ?? m.videoMessage?.caption ?? m.documentMessage?.caption ?? "";
+  return {
+    EventType: "messages",
+    message: {
+      messageid: String(key.id ?? ""), chatid: telefone, sender_pn: isGroup ? "" : telefone, fromMe: key.fromMe === true, isGroup,
+      text: String(texto ?? ""), buttonOrListid: botao ? String(botao) : "", wasSentByApi: false,
+    },
+  };
+}
+
+async function processar(loja: string, corpo0: Record<string, unknown>) {
   const c = await credencialWhats(loja);
   if (!c) return;
-  // o payload traz o token da instância: tem que ser o desta loja
-  if (typeof corpo.token === "string" && corpo.token && !iguais(corpo.token, c.token)) return;
+  const evo = typeof corpo0.event === "string" && corpo0.data !== undefined;
+  // o aviso traz o token da instância (UazAPI: token; Evolution: apikey): tem que ser o desta loja
+  const tokAviso = evo ? corpo0.apikey : corpo0.token;
+  if (typeof tokAviso === "string" && tokAviso && !iguais(tokAviso, c.token)) return;
+  if (evo && !ehEvolution(c)) return;
+  const corpo = evo ? daEvolution(corpo0) : corpo0;
 
   if (corpo.EventType === "connection") {
     const inst = (corpo.instance ?? {}) as { status?: string };
@@ -162,10 +205,7 @@ async function enviarCodigoPix(
     ? "Se o botão aparecer apagado, toque no link da mensagem de baixo."
     : "Se o botão aparecer apagado, segure a mensagem de baixo, toque em Copiar e cole no app do banco.";
   try {
-    await uazapi("/send/menu", { method: "POST", token: c.token, body: {
-      number: numeroWhats(telefone), type: "button", text: `${texto}\n\n${reserva}`,
-      choices: [`Copiar código PIX|copy:${cod}`], footerText: "Sistema Malhete", delay: 1200,
-    } });
+    await enviarBotoes(c, numeroWhats(telefone), `${texto}\n\n${reserva}`, [`Copiar código PIX|copy:${cod}`], "Sistema Malhete", 1200);
   } catch (e) {
     console.error("botão copiar PIX", e);
     await responder(c, destino, link
@@ -173,9 +213,7 @@ async function enviarCodigoPix(
       : texto.replace(/Toque em Copiar código PIX/, "Segure a próxima mensagem, toque em Copiar"));
   }
   // em texto puro (botão de link também chega apagado nesses celulares), sem prévia e sem o "link vira botão"
-  await uazapi("/send/text", { method: "POST", token: c.token, body: {
-    number: numeroWhats(telefone), text: link ? `Abrir o PIX e copiar o código:\n${link}` : cod, linkPreview: false, delay: 1500,
-  } });
+  await enviarSimples(c, numeroWhats(telefone), link ? `Abrir o PIX e copiar o código:\n${link}` : cod, 1500);
 }
 
 type RespostaTronco = {
@@ -211,10 +249,8 @@ async function responderTronco(c: Credencial, loja: string, telefone: string, de
   // sem Asaas o sistema não vê o PIX cair: o irmão avisa e o Tesoureiro confere no extrato
   if (!r.automatico && r.token) {
     try {
-      await uazapi("/send/menu", { method: "POST", token: c.token, body: {
-        number: numeroWhats(telefone), type: "button", text: "Depois de pagar, toque abaixo para a Tesouraria conferir.",
-        choices: [`Já paguei|tronco:pago:${r.token}`], footerText: "Sistema Malhete", delay: 1500,
-      } });
+      await enviarBotoes(c, numeroWhats(telefone), "Depois de pagar, toque abaixo para a Tesouraria conferir.",
+        [`Já paguei|tronco:pago:${r.token}`], "Sistema Malhete", 1500);
     } catch (e) {
       console.error("tronco já paguei", e);
     }
