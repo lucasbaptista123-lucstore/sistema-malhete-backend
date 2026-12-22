@@ -28,6 +28,9 @@ async function pode(usuario: ReturnType<typeof usuarioDe>, loja: string, perms: 
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
+// até 20 caracteres (limite do botão no WhatsApp); na tela é "Não poderei comparecer"
+const BOTAO_SIM = "✅ Estarei presente";
+const BOTAO_NAO = "❌ Não comparecerei";
 const RODAPE_CONVOCACAO = "Toque em um dos botões. Se não aparecerem, responda 1 (sim) ou 2 (não).";
 const RODAPE_JUSTIFICATIVA = "Se o botão não aparecer, basta responder esta mensagem com o motivo.";
 
@@ -51,7 +54,7 @@ async function disparar(envio: Envio) {
 
   const messages = lista.map((d) => envio.tipo === "convocacao"
     ? { number: numeroWhats(d.telefone!), type: "button", text: texto(d), footerText: RODAPE_CONVOCACAO,
-    choices: [`✅ Sim, estarei presente|rsvp:sim:${d.token}`, `❌ Não poderei ir|rsvp:nao:${d.token}`] }
+    choices: [`${BOTAO_SIM}|rsvp:sim:${d.token}`, `${BOTAO_NAO}|rsvp:nao:${d.token}`] }
     : envio.tipo === "justificativa"
       ? { number: numeroWhats(d.telefone!), type: "button", text: texto(d), footerText: RODAPE_JUSTIFICATIVA,
       choices: [`Justificar ausência|just:ok:${d.token}`] }
@@ -65,9 +68,9 @@ async function disparar(envio: Envio) {
   return { enviados: lista.length, minutos: Math.max(1, Math.round((lista.length * 14) / 60)) };
 }
 
-const RODAPE_CONVITE = "Toque em um dos botões. Se não aparecerem, responda 1 (vou) ou 2 (não vou).";
+const RODAPE_CONVITE = "Toque em um dos botões. Se não aparecerem, responda 1 (sim) ou 2 (não).";
 
-/** Convites da sessão (sessao_convidados) pelo /sender/advanced, com os botões Vou / Não poderei ir (cv:…). */
+/** Convites da sessão (sessao_convidados) pelo /sender/advanced, com os mesmos botões da convocação (cv:…). */
 async function dispararConvites(sessao: string, ids: string[], auth: string) {
   const { data: s } = await admin.from("sessoes").select("loja_id").eq("id", sessao).maybeSingle();
   if (!s) throw new Falha("Sessão não encontrada.");
@@ -89,7 +92,7 @@ async function dispararConvites(sessao: string, ids: string[], auth: string) {
   };
   const messages = vai.map((d) => ({
     number: numeroWhats(d.convidados!.telefone!), type: "button", text: texto(d), footerText: RODAPE_CONVITE,
-    choices: [`Vou|cv:sim:${d.token}`, `Não poderei ir|cv:nao:${d.token}`],
+    choices: [`${BOTAO_SIM}|cv:sim:${d.token}`, `${BOTAO_NAO}|cv:nao:${d.token}`],
   }));
   try {
     await enviarLote(s.loja_id, c, messages as ItemLote[], 30, 45, `Malhete convite ${sessao}`);

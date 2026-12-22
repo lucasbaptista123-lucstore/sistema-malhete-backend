@@ -142,7 +142,7 @@ async function processar(loja: string, corpo0: Record<string, unknown>) {
     return;
   }
 
-  // convite a irmão de outra Loja: "Vou" / "Não poderei ir" (cv:sim|nao:<token>); confere o telefone de quem tocou
+  // convite a irmão de outra Loja: "Estarei presente" / "Não comparecerei" (cv:sim|nao:<token>); confere o telefone de quem tocou
   if (m.buttonOrListid?.startsWith("cv:")) {
     const [, opcao, tok] = m.buttonOrListid.split(":");
     const { data: t } = await admin.rpc("convite_responder", {
