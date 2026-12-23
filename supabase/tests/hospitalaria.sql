@@ -37,7 +37,7 @@ begin
   select saldo into sal from public.contas_saldo where loja_id = l and tipo = 'tronco';
   r := r || format('Hospitaleiro vê saldo do Tronco=%s | ', sal);
   begin
-    perform public.decidir_auxilio(aux, true);
+    perform public.decidir_auxilio(aux, true, (select c.id from public.contas_financeiras c join public.auxilios x on x.loja_id = c.loja_id where x.id = aux and c.tipo = 'tronco'));
     r := r || 'Hospitaleiro paga=PERMITIU (ERRO) | ';
   exception when others then r := r || 'Hospitaleiro paga=bloqueado | ';
   end;
@@ -47,7 +47,7 @@ begin
   set local role authenticated;
   select count(*) into n from public.assistidos;
   r := r || format('Tesoureiro vê assistidos=%s (esperado 0) | ', n);
-  perform public.decidir_auxilio(aux, true);
+  perform public.decidir_auxilio(aux, true, (select c.id from public.contas_financeiras c join public.auxilios x on x.loja_id = c.loja_id where x.id = aux and c.tipo = 'tronco'));
   select saldo into sal from public.contas_saldo where loja_id = l and tipo = 'tronco';
   r := r || format('saldo do Tronco após pagar=%s (esperado 300.00) | ', sal);
   reset role;

@@ -31,7 +31,7 @@ begin
   r := public.tronco_saldo(l);
   if (r->>'saldo')::numeric <> 470 then raise exception 'FALHOU A: %', r; end if;
   -- B: pagou pelo Tronco (como antes) e também pelo Asaas
-  perform public.decidir_auxilio(a1, true);
+  perform public.decidir_auxilio(a1, true, (select c.id from public.contas_financeiras c join public.auxilios x on x.loja_id = c.loja_id where x.id = a1 and c.tipo = 'tronco'));
   c := public.auxilio_saidas_candidatas(a1);
   if jsonb_array_length(c) <> 1 or (c->0->>'id')::uuid <> pix1 then raise exception 'FALHOU B candidatas: %', c; end if;
   perform public.auxilio_trocar_lancamento(a1, pix1);
