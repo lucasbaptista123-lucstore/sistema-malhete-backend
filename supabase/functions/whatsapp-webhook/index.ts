@@ -167,6 +167,17 @@ async function processar(loja: string, corpo0: Record<string, unknown>) {
     if (r) return await responderTronco(c, loja, telefone, m.chatid || telefone, r);
   }
 
+  // resposta à pergunta da refeição depois da reunião: botão "Fico" / "Não fico" (fica:sim|nao:<token>) ou escrita
+  const escrita = m.buttonOrListid ? null : /^(n[aã]o\s+)?fico[.!]?$/i.exec((m.text ?? "").normalize("NFC").trim());
+  if (m.buttonOrListid?.startsWith("fica:") || escrita) {
+    const [, opcao, tok] = (m.buttonOrListid ?? "").split(":");
+    const { data: t } = await admin.rpc("whatsapp_agape_responder", {
+      p_loja: loja, p_telefone: telefone, p_fica: escrita ? !escrita[1] : opcao === "sim", p_token: escrita ? null : (tok ?? ""),
+    });
+    if (typeof t === "string" && t) return await responder(c, m.chatid || telefone, t);
+    if (!escrita) return;
+  }
+
   // "1" / "2" de convidado (quem não é irmão da Loja e tem convite aberto)
   if (!m.buttonOrListid && m.text) {
     const { data: t } = await admin.rpc("convite_texto", { p_loja: loja, p_telefone: telefone, p_texto: m.text });
@@ -176,7 +187,26 @@ async function processar(loja: string, corpo0: Record<string, unknown>) {
   const { data: texto } = m.buttonOrListid
     ? await admin.rpc("whatsapp_botao", { p_loja: loja, p_telefone: telefone, p_botao: m.buttonOrListid })
     : await admin.rpc("whatsapp_texto", { p_loja: loja, p_telefone: telefone, p_texto: m.text ?? "" });
-  if (typeof texto === "string" && texto) await responder(c, m.chatid || telefone, texto);
+  if (typeof texto === "string" && texto) {
+    await responder(c, m.chatid || telefone, texto);
+    await perguntarSeFica(c, loja, telefone, m.chatid || telefone, m.buttonOrListid || null);
+  }
+}
+
+/**
+ * Sessão com ágape: depois de "Estarei presente", pergunta uma vez só se o irmão fica (o banco marca que já perguntou).
+ * Texto discreto, sem a palavra ágape. Se os botões falharem, vai em texto e ele responde escrevendo.
+ */
+async function perguntarSeFica(c: Credencial, loja: string, telefone: string, destino: string, botao: string | null) {
+  const { data: tok } = await admin.rpc("whatsapp_agape_perguntar", { p_loja: loja, p_telefone: telefone, p_botao: botao });
+  if (typeof tok !== "string" || !tok) return;
+  const texto = "Depois da reunião haverá uma refeição. Você fica?";
+  try {
+    await enviarBotoes(c, numeroWhats(telefone), texto, [`Fico|fica:sim:${tok}`, `Não fico|fica:nao:${tok}`], "Sistema Malhete", 1500);
+  } catch (e) {
+    console.error("pergunta da refeição", e);
+    await responder(c, destino, `${texto} Responda Fico ou Não fico.`);
+  }
 }
 
 /**
