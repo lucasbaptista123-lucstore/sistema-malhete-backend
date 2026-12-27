@@ -86,7 +86,50 @@ test("nome, número e cidade da Loja", () => {
   troca("gastou R$ 997,00", "gastou R$ 997,00");
   troca("A Loja Modelo nº 200 convidou", "A correspondente 2 convidou");
   troca("a Loja Modelo, nº 200, e a loja modelo convidaram", "a correspondente 2, e a correspondente 2 convidaram");
-  assert.ok(!nota("a Loja Modelo nº 201 convidou").a.includes("correspondente"));
+  assert.equal(nota("a Loja Modelo nº 201 convidou").a, "a correspondente 3 convidou");
+});
+const comLojas = (t: string) => { const m = mat({ palavra: t }); m.pessoas.push({ id: "c3", tipo: "correspondente", nome: "Loja Fraternidade Fictícia nº 1234", so_completo: true }, { id: "c4", tipo: "correspondente", nome: "Loja nº 645", so_completo: true }); return montarPrevia(m); };
+test("número de Loja de visitante: nenhuma forma sai, e volta certo", () => {
+  for (const [t, e, v] of [
+    ["visitante da Loja Fraternidade Fictícia nº 1234 falou", "visitante da correspondente 3 falou", "Visitante da Loja Fraternidade Fictícia nº 1234 falou."],
+    ["a Loja Modelo n. 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a Loja Modelo 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a ARLS Modelo 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a A∴R∴L∴S∴ Modelo n.º 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a Aug∴ e Resp∴ Loj∴ Simb∴ Modelo Nº200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a Augusta e Respeitável Loja Simbólica Modelo, número 200, convidou", "a correspondente 2, convidou", "A Loja Modelo nº 200, convidou."],
+    ["a Loja Modelo (200) convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a Loja Modelo (nº 200) convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a Loja Modelo - 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a loja modelo 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["LOJA MODELO 200 CONVIDOU", "correspondente 2 CONVIDOU", "Loja Modelo nº 200 CONVIDOU."],
+    ["a Modelo 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a Fraternidade nº 1.234 convidou", "a correspondente 3 convidou", "A Loja Fraternidade Fictícia nº 1234 convidou."],
+    ["a Loja 1234 convidou", "a correspondente 3 convidou", "A Loja Fraternidade Fictícia nº 1234 convidou."],
+    ["a Loja nº 645 convidou", "a correspondente 4 convidou", "A Loja nº 645 convidou."],
+    ["a nº 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["a 200 convidou", "a correspondente 2 convidou", "A Loja Modelo nº 200 convidou."],
+    ["os irmãos da 200 agradeceram", "os irmãos da correspondente 2 agradeceram", "Os irmãos da Loja Modelo nº 200 agradeceram."],
+    ["as Lojas 200 e 1234 convidaram", "as Lojas correspondente 5 e correspondente 6 convidaram", "As Lojas 200 e 1234 convidaram."],
+    // Loja que não está em lista nenhuma
+    ["a Loja Estrela do Vale nº 512 convidou", "a correspondente 5 convidou", "A Loja Estrela do Vale nº 512 convidou."],
+    ["a ARLS Estrela do Vale 512 convidou", "a correspondente 5 convidou", "A ARLS Estrela do Vale 512 convidou."],
+    ["a Loja 512 convidou", "a correspondente 5 convidou", "A Loja nº 512 convidou."],
+    ["a Loja Modelo 201 convidou", "a correspondente 5 convidou", "A Loja Modelo 201 convidou."],
+  ] as const) {
+    const p = comLojas(t);
+    assert.equal(p.partes[0]!.anotacao, e, t); assert.deepEqual(p.avisos, [], t);
+    assert.doesNotMatch(p.texto, /(?<!\d)(?:200|1\.?234|645|512|201)(?!\d)/, t);
+    const r = devolver(p, [{ parte: "palavra", texto: p.partes[0]!.anotacao }])[0]!;
+    assert.equal(r.texto, v); assert.deepEqual(r.pontos, [], t);
+  }
+});
+test("valor, data, documento e quantidade com o mesmo número de uma Loja ficam", () => {
+  for (const t of ["gastou R$ 200,00 e depois 200 reais", "a Loja doou 200 cestas", "a Loja comprou 200 cadeiras", "LOJA DOOU 200 CESTAS", "a ata nº 200 foi lida", "a prancha nº 1234 e o decreto nº 200", "o item 200 da pauta", "chegaram a 200 pessoas",
+    "a Loja recebeu a prancha nº 512", "a Loja aprovou a ata nº 45", "em 20/01/2027, às 20h15, com 645 votos", "o Grande Oriente do Brasil, em 2026", "a Loja Modelo tem 45 irmãos", "o 2º Vigilante e a 3ª parcela", "a campanha de 1234 brinquedos", "200 cestas e 1.234 brinquedos"]) {
+    const n = (x: string) => (x.match(/\d[\d.,/h]*/g) ?? []).join(" ");
+    assert.equal(n(comLojas(t).partes[0]!.anotacao.replace(/correspondente \d/g, "")), n(t), t);
+  }
 });
 test("dez anotações cheias de nomes: nada do quadro sai", () => {
   const notas = ["Aurélio Sampaio Prado e bento carvalho lins propuseram a compra", "IR∴ CAETANO MOURA REIS FALOU", "irmãos Dário, Evaristo e fabricio", "Germano Barreto, CPF 529.982.247-25, fone (12) 99123-4567", "Heitor Veiga,Inácio Teles; Jacinto",

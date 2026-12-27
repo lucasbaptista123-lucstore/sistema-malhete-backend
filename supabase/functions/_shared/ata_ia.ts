@@ -112,8 +112,21 @@ type Indice = {
   porPrimeiro: Map<string, Alvo[]>;
   porSobrenome: Map<string, Alvo[]>;
   correspondentes: Map<string, Alvo[]>;
+  lojas: Alvo[];                      // correspondentes com número
 };
 type Alvo = { p: Pessoa; n: string[] };
+
+// ---- número de outra Loja
+const PRE_LOJA = conjunto("loja lojas arls oficina");
+const ANTES_DA_LOJA = conjunto("augusta respeitavel benemerita grande e");
+const DEPOIS_DA_LOJA = conjunto("simbolica maconica");
+// "ata nº 200" e "decreto nº 200" são números de documento, não de Loja
+const NUMERADOS = conjunto(`ata atas prancha pranchas oficio oficios decreto decretos lei leis ato atos item itens artigo artigos art circular circulares placet boletim nota notas recibo
+ recibos cheque cheques processo processos pagina paginas folha folhas livro volume sala casa lote quadra mesa cadeira parcela parcelas resolucao portaria edital contrato protocolo pedido
+ pedidos capitulo grau cim cpf rg cnpj conta agencia telefone fone anexo registro carta apartamento bloco numero edicao sessao`);
+const NR = "(?:n[úu]mero|n[úu]m\\.?|nr\\.?|n\\s?[º°.]+\\s?[o]?\\.?|no\\.?|n|#)";
+const digitos = (t: string) => t.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+const numeroDaLoja = (nome: string) => { const m = nome.match(/(\d[\d.]*)\D*$/); return m ? digitos(m[1]!) : ""; };
 
 const PALAVRA = /[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’-][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g;
 const nomeDaPalavra = (t: string) => semAcento(t).replace(/[^a-z]/g, "");
@@ -134,7 +147,7 @@ function tokens(t: string): Tk[] {
 const ROTULO: Record<Tipo | "pessoa", string> = { irmao: "irmão", visitante: "visitante", convidado: "convidado", candidato: "candidato", familiar: "familiar", correspondente: "correspondente", pessoa: "pessoa" };
 
 function indexar(pessoas: Pessoa[]): Indice {
-  const x: Indice = { codigos: new Map(), porPrimeiro: new Map(), porSobrenome: new Map(), correspondentes: new Map() };
+  const x: Indice = { codigos: new Map(), porPrimeiro: new Map(), porSobrenome: new Map(), correspondentes: new Map(), lojas: [] };
   const conta: Partial<Record<Tipo, number>> = {};
   const por = (m: Map<string, Alvo[]>, k: string, a: Alvo) => { const l = m.get(k); if (l) { if (!l.includes(a)) l.push(a); } else m.set(k, [a]); };
   for (const p of pessoas) {
@@ -144,7 +157,11 @@ function indexar(pessoas: Pessoa[]): Indice {
     if (p.tipo === "correspondente" && n.length > 1 && n.at(-1) === "n") n.pop(); // o "nº" do nome
     if (!n.length) continue;
     const a = { p, n };
-    if (p.tipo === "correspondente") { por(x.correspondentes, n[0]!, a); continue; }
+    if (p.tipo === "correspondente") {
+      if (numeroDaLoja(p.nome)) x.lojas.push(a);
+      if (n.some((w) => !PRE_LOJA.has(w))) por(x.correspondentes, n[0]!, a); // cadastro só com o número não pode casar com a palavra "Loja"
+      continue;
+    }
     por(x.porPrimeiro, n[0]!, a);
     if (!p.so_completo) for (const w of n.slice(1)) por(x.porSobrenome, w, a);
   }
@@ -157,6 +174,7 @@ class Limpador {
   readonly avisos = new Map<string, Aviso>();
   readonly usados = new Map<string, Codigo>();
   private fora = 0;
+  private lojas = 0;
   private readonly foraPor = new Map<string, Codigo>();
   private readonly m: Material;
   private readonly ix: Indice;
@@ -178,6 +196,7 @@ class Limpador {
     const inicio = this.trocas.length;
     t = this.documentos(t);
     t = this.loja(t);
+    t = this.outrasLojas(t);
     t = this.nomes(t, parte, titulo);
     const codigos = [...new Set(this.trocas.slice(inicio).flatMap((x) => (x.codigo ? [x.codigo.codigo] : [])))].filter((c) => t.match(/[\ue000-\uf8ff]/g)?.some((s) => this.trocas[s.charCodeAt(0) - PUA]!.codigo?.codigo === c));
     return { t: this.abrir(t), codigos };
@@ -259,6 +278,93 @@ class Limpador {
         return `${f[p] ?? "a"} ${this.sinal("cidade da Loja")}`;
       });
     }
+    return t;
+  }
+
+  private lojaDeFora(nome: string) {
+    const k = `loja ${chave(nome)}`;
+    let c = this.foraPor.get(k);
+    if (!c) {
+      const ja = [...this.ix.codigos.values()].filter((x) => x.tipo === "correspondente").length;
+      c = { codigo: `correspondente ${ja + ++this.lojas}`, tipo: "correspondente", nome }; this.foraPor.set(k, c);
+    }
+    return c;
+  }
+
+  /** O número de outra Loja sai junto com o nome, num código só: "Loja Modelo nº 200", "ARLS Modelo 200", "a nº 200", "Lojas 200 e 201". */
+  private outrasLojas(bruto: string) {
+    let t = bruto.replace(/(?<![A-Za-zÀ-ÿ])A\s?[.∴]+\s?(?:e\s?)?R\s?[.∴]+\s?L\s?[.∴]+\s?S(?:\s?[.∴]+|(?![A-Za-zÀ-ÿ]))/gi, "ARLS")
+      .replace(/(?<![A-Za-zÀ-ÿ])(?:Aug[.∴]+\s*(?:e\s+)?)?(?:Resp[.∴]+\s*)?Loj?[.∴]+\s*(?:Simb[.∴]+\s*)?(?=[A-ZÀ-Ýn\d])/g, "Loja ");
+    const porNumero = new Map<string, Alvo[]>();
+    for (const a of this.ix.lojas) { const d = numeroDaLoja(a.p.nome); porNumero.set(d, [...(porNumero.get(d) ?? []), a]); }
+    const sai: { i: number; f: number; c: Codigo }[] = [];
+    let livre = 0; // até onde o texto já foi trocado
+    for (const m of t.matchAll(/(?<![\d.,/$])\d+(?:\.\d{3})*(?![\d]|[.,/:]\d|\s?[ªº°%h](?![A-Za-zÀ-ÿ]))/gi)) {
+      const d = digitos(m[0]), i = m.index, f = i + m[0].length;
+      const antes = t.slice(livre, i), resto = t.slice(f);
+      if (/R\$\s*$/i.test(antes) || /^\s*(?:mil(?:h[õo]es|h[ãa]o)?\s+)?(?:de\s+)?rea(?:is|l)(?![a-zà-ÿ])/i.test(resto)) continue;
+      const sep = antes.match(new RegExp(`[\\s,(\\-–]*(?:(?<![A-Za-zÀ-ÿ])(${NR})\\s*)?$`, "i"))!;
+      const nr = sep[1] ?? "", forte = !!nr && !/^no$/i.test(nr);
+      const ate = f + (/\([^)]*$/.test(sep[0]) ? (resto.match(/^\s*\)/)?.[0].length ?? 0) : 0);
+      const conhecidas = porNumero.get(d) ?? [];
+      const por = (de: number, c: Codigo, fim = ate) => { sai.push({ i: de, f: fim, c }); livre = fim; };
+      const daLista = (nome: string[]) => { const q = conhecidas.filter((a) => nome.every((w) => a.n.includes(w))); return q.length && new Set(q.map((a) => chave(a.p.nome))).size === 1 ? this.ix.codigos.get(q[0]!.p.id)! : null; };
+
+      // "Lojas 200 e 201": cada número é uma Loja
+      if (new RegExp(`(?<![A-Za-zÀ-ÿ])lojas\\s+(?:(?:${NR}\\s*)?(?:[\\d.]+|\\uf8fd)\\s*(?:,|e)\\s*)*(?:${NR}\\s*)?$`, "i").test(t.slice(0, i).replace(/[\d.]+(?=\s*(?:,|e)\s)/g, "\uf8fd"))) {
+        por(i, this.lojaDeFora(m[0]), f); continue;
+      }
+
+      // as palavras coladas antes do número, de trás para a frente
+      const base = antes.slice(0, antes.length - sep[0].length);
+      const ks = tokens(base);
+      let k0 = ks.length;
+      while (k0 > 0 && ks.length - k0 < 10 && /^\s*$/.test(base.slice(ks[k0 - 1]!.f, k0 === ks.length ? base.length : ks[k0]!.i))) k0--;
+      const w = ks.slice(k0);
+      let pre = -1;
+      w.forEach((x, j) => { if (PRE_LOJA.has(x.n)) pre = j; });
+      const quantidade = !nr && !/^\s*(?:nos|vos|aos|[àa]s|[dn]?[ao]s|mais|depois|tr[êe]s)(?![a-zà-ÿ])/i.test(resto) && /^\s+[a-zà-ÿ]+s(?![A-Za-zÀ-ÿ])/i.test(resto);
+
+      if (pre >= 0) {
+        let n = pre + 1;
+        while (n < w.length && DEPOIS_DA_LOJA.has(w[n]!.n)) n++;
+        const nome = w.slice(n), sig = nome.filter((x) => !LIGA.has(x.n));
+        let ini = pre;
+        while (ini > 0 && ANTES_DA_LOJA.has(w[ini - 1]!.n) && !(w[ini - 1]!.n === "e" && !(ini > 1 && ANTES_DA_LOJA.has(w[ini - 2]!.n)))) ini--;
+        const c = daLista(sig.map((x) => x.n));
+        if (c && !(quantidade && !sig.length)) { por(w[ini]!.i + livre, c); continue; }
+        const numerado = nome.some((x) => NUMERADOS.has(x.n));
+        const escrito = sig.every((x) => x.cap) || (forte && sig.every((x) => !CORRIQUEIRAS.has(x.n)));
+        const gritado = sig.length > 0 && !nr && sig.every((x) => x.tudoMaiusculo) && w[pre]!.n !== "arls";
+        const ano = !nr && /^(?:19|20)\d{2}$/.test(d);
+        if (!numerado && escrito && !quantidade && !(gritado && !conhecidas.length) && !ano && !(!nr && /,/.test(sep[0]))) {
+          const inteiro = t.slice(w[ini]!.i + livre, ate);
+          por(w[ini]!.i + livre, this.lojaDeFora(nome.length ? inteiro[0]!.toUpperCase() + inteiro.slice(1) : `Loja nº ${m[0]}`)); continue;
+        }
+      }
+      // o nome sem a palavra Loja: "a Modelo 200"
+      let j = w.length;
+      while (j > 0 && (LIGA.has(w[j - 1]!.n) || conhecidas.some((a) => a.n.includes(w[j - 1]!.n)))) j--;
+      while (j < w.length && LIGA.has(w[j]!.n)) j++;
+      if (j < w.length) { const c = daLista(w.slice(j).filter((x) => !LIGA.has(x.n)).map((x) => x.n)); if (c) { por(w[j]!.i + livre, c); continue; } }
+
+      const ultima = w.at(-1)?.n ?? "";
+      const inicioNr = i - (nr ? sep[0].length - sep[0].search(new RegExp(`${NR}\\s*$`, "i")) : 0);
+      if (conhecidas.length) {
+        // só o número: precisa do "nº" ou de um jeito de falar que não é quantidade ("da 200", "a 200 convidou")
+        const falado = d.length >= 3 && (/^(?:da|na|pela|à)$/i.test(w.at(-1)?.t ?? "") || (ultima === "a" && /^\s+(?!meu|seu)[a-zà-ÿ]{2,}(?:ou|eu|iu|aram|eram|iram|ava)(?![a-zà-ÿ])|^\s+(?:veio|fez|quer|vai|pede|convida|esteve|foi)(?![a-zà-ÿ])/i.test(resto)));
+        if ((forte && !NUMERADOS.has(ultima)) || (!nr && falado && !quantidade)) por(inicioNr, daLista([]) ?? this.lojaDeFora(`Loja nº ${m[0]}`), f);
+        continue;
+      }
+      // "a Estrela do Vale nº 512": Loja que não está em lista nenhuma, escrita sem a palavra Loja
+      if (forte) {
+        let e = w.length;
+        while (e > 0 && (w[e - 1]!.cap || (LIGA.has(w[e - 1]!.n) && e > 1 && w[e - 2]!.cap))) e--;
+        const nome = w.slice(e), sig = nome.filter((x) => !LIGA.has(x.n));
+        if (sig.length > 1 && !nome.some((x) => NUMERADOS.has(x.n) || INSTITUCIONAIS.has(x.n) || CORRIQUEIRAS.has(x.n) && !LIGA.has(x.n) || TITULOS.has(x.n))) por(nome[0]!.i + livre, this.lojaDeFora(`Loja ${t.slice(nome[0]!.i + livre, ate)}`));
+      }
+    }
+    for (const x of sai.reverse()) t = t.slice(0, x.i) + this.sinal(x.c.codigo, x.c) + t.slice(x.f);
     return t;
   }
 
