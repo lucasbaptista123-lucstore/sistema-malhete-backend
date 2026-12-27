@@ -646,6 +646,7 @@ begin
     'salva_em', (select salvo_em from public.ata_montagens where ata_id = p_ata),
     'formato', coalesce((select c.formato from public.ata_config c where c.loja_id = a.loja_id), 'corrido'),
     'versoes', case when coalesce(public.tem_permissao(a.loja_id, 'secretaria.editar'), false) then coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'em', v.criado_em) order by v.criado_em desc) from public.ata_versoes v where v.ata_id = p_ata), '[]') else '[]' end,
+    'nomes', case when coalesce(public.tem_permissao(a.loja_id, 'secretaria.editar'), false) then (select jsonb_agg(distinct n.nome order by n.nome) from private.ata_nomes_da_loja(p_ata) n) else '[]' end,
     'orador', o.nome,
     'cargos', f->'cargos',
     'sessao', jsonb_build_object('presentes', jsonb_array_length(f->'presentes'), 'justificados', jsonb_array_length(f->'justificados'), 'visitantes', jsonb_array_length(f->'visitantes'),
@@ -694,7 +695,9 @@ declare a public.atas := private.ata_para_escrever(p_ata); f jsonb;
 begin
   perform private.ata_garantir_partes(p_ata, a.loja_id);
   f := private.ata_montar(p_ata)->'fatos';
-  update public.ata_partes p set proposta = private.ata_frase(p_ata, p.parte, true, f), proposta_origem = 'frases', proposta_em = clock_timestamp(), pontos = '[]' where p.ata_id = p_ata;
+  update public.ata_partes p set proposta = private.ata_frase(p_ata, p.parte, true, f), proposta_origem = 'frases', proposta_em = clock_timestamp(), pontos = '[]',
+    decisoes = '{}'  -- o texto volta a ser o da anotação, então as conferências são feitas de novo
+    where p.ata_id = p_ata;
 end $f$;
 
 -- "Editar" (p_texto) e "Voltar ao que estava" (p_texto nulo), só naquela parte
